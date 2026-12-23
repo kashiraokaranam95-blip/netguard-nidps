@@ -18,6 +18,7 @@
       <button type="button" role="tab" id="t-live" aria-controls="tab-live" data-tab="live" aria-selected="false" tabindex="-1">Live topology<span id="live-dot" hidden><span class="newdot" aria-hidden="true"></span></span></button>
       <button type="button" role="tab" id="t-analysis" aria-controls="tab-analysis" data-tab="analysis" aria-selected="false" tabindex="-1">Analysis</button>
       <button type="button" role="tab" id="t-blocked" aria-controls="tab-blocked" data-tab="blocked" aria-selected="false" tabindex="-1">Blocked<span id="blocked-count" class="count" hidden>0</span></button>
+      <button type="button" role="tab" id="t-dns" aria-controls="tab-dns" data-tab="dns" aria-selected="false" tabindex="-1">DNS Shield</button>
       <button type="button" role="tab" id="t-how" aria-controls="tab-how" data-tab="how" aria-selected="false" tabindex="-1">How it works</button>
     </div>
     <div class="right">
@@ -278,6 +279,88 @@
         </table>
       </div>
       <p id="block-history-empty" class="empty">No historical blocks recorded yet.</p>
+    </div>
+  </section>
+
+  <!-- ============ DNS Shield ============ -->
+  <section id="tab-dns" class="tab" role="tabpanel" aria-labelledby="t-dns" hidden>
+    <div class="head">
+      <div>
+        <h1>DNS <em>Shield</em></h1>
+        <p>Compare real DNS answers across the system resolver, Google Public DNS and Cloudflare. Conflicting answers are investigated, never automatically accepted as proof of spoofing.</p>
+      </div>
+      <button type="button" id="dns-simulate" class="secondary">SIMULATE DNS SPOOFING</button>
+    </div>
+
+    <div class="dns-layout">
+      <div class="panel">
+        <div class="panel-head"><h2>Direct DNS lookup</h2></div>
+        <form id="dns-form" class="dns-form" autocomplete="off">
+          <label>Website or domain
+            <input id="dns-domain" type="text" placeholder="google.com" value="google.com" required>
+          </label>
+          <label>Resolver
+            <select id="dns-resolver">
+              <option value="all">Compare all resolvers</option>
+              <option value="system">System resolver</option>
+              <option value="google">Google DNS · 8.8.8.8</option>
+              <option value="cloudflare">Cloudflare DNS · 1.1.1.1</option>
+            </select>
+          </label>
+          <button id="dns-check" type="submit" class="primary">Check DNS</button>
+        </form>
+        <div class="dns-controls">
+          <label class="switch"><input id="dns-enabled" type="checkbox" checked><span>DNS protection</span></label>
+          <label>Trusted resolver
+            <select id="dns-trusted">
+              <option value="google">Google Public DNS</option>
+              <option value="cloudflare">Cloudflare</option>
+              <option value="system">System</option>
+            </select>
+          </label>
+        </div>
+        <p id="dns-error" class="err" role="alert"></p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>DNS security status</h2></div>
+        <div class="tiles dns-tiles">
+          <div class="tile"><b id="dns-total">0</b><span>Total checks</span></div>
+          <div class="tile"><b id="dns-normal">0</b><span>Normal</span></div>
+          <div class="tile"><b id="dns-suspicious" style="color:var(--crit)">0</b><span>Suspicious</span></div>
+          <div class="tile"><b id="dns-blocked">0</b><span>Rejected responses</span></div>
+        </div>
+        <div id="dns-result" class="dns-result">
+          <p class="empty">Run a lookup to compare resolver responses.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel mt">
+      <div class="panel-head">
+        <h2>Resolver comparison</h2>
+        <span id="dns-result-status" class="tag">waiting</span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Resolver</th><th>A / AAAA records</th><th>CNAME</th><th>TTL</th><th>Response</th><th>Time</th><th>DNSSEC</th></tr></thead>
+          <tbody id="dns-resolvers"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel mt">
+      <div class="panel-head">
+        <h2>DNS security event history</h2>
+        <button id="dns-clear" type="button" class="ghost">Clear history</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Time</th><th>Domain</th><th>Status</th><th>Risk</th><th>Resolvers</th><th>Prevention</th><th>Type</th></tr></thead>
+          <tbody id="dns-history"></tbody>
+        </table>
+      </div>
+      <p id="dns-history-empty" class="empty">No DNS security events recorded.</p>
     </div>
   </section>
 

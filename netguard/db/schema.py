@@ -81,3 +81,23 @@ rules = Table(
     Column("cooldown_s", Float),
     Column("params", JsonType),
 )
+
+dns_events = Table(
+    "dns_events",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("ts", Float, nullable=False),
+    Column("domain", String(253), nullable=False),
+    Column("resolver", String(40)),
+    Column("returned_records", JsonType),
+    Column("ttl", Integer),
+    Column("response_time_ms", Integer),
+    Column("risk_score", Integer, nullable=False),
+    Column("detection_status", String(20), nullable=False),
+    Column("detection_reason", Text),
+    Column("prevention_action", String(120)),
+    Column("simulated", Boolean, nullable=False),
+    Column("details", JsonType),
+    Index("ix_dns_events_ts", "ts"),
+    Index("ix_dns_events_domain", "domain"),
+)
