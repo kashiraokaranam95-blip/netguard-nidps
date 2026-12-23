@@ -12,7 +12,6 @@ dependencies = [
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.1",
     "pyyaml>=6.0",
-    "dnspython>=2.6",
 ]
 
 [project.optional-dependencies]

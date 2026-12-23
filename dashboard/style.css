@@ -62,22 +62,6 @@ button { cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-.dns-layout { display:grid; grid-template-columns:minmax(260px,.85fr) minmax(340px,1.15fr); gap:14px; }
-.dns-form { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,.7fr) auto; gap:10px; align-items:end; padding:16px; }
-.dns-form label, .dns-controls label { display:grid; gap:6px; color:var(--subtle); font-size:12px; }
-.dns-form input, .dns-form select, .dns-controls select { width:100%; height:42px; border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:0 10px; }
-.dns-controls { display:flex; align-items:end; gap:18px; border-top:1px solid var(--line); padding:12px 16px 16px; }
-.dns-controls .switch { display:flex; align-items:center; gap:8px; color:var(--fg); }
-.dns-controls .switch input { width:18px; height:18px; accent-color:var(--brand); }
-.dns-tiles { grid-template-columns:repeat(4,1fr); padding:12px; }
-.dns-result { padding:0 16px 16px; }
-.dns-result-card { border:1px solid var(--line); border-radius:12px; padding:14px; }
-.dns-result-card h3 { margin:0 0 6px; }
-.dns-risk { display:flex; align-items:center; gap:12px; margin:10px 0; }
-.dns-risk b { font-size:28px; }
-.dns-reasons { margin:8px 0 0; padding-left:18px; color:var(--subtle); }
-.dns-table-note { color:var(--subtle); }
-
 /* Floating dark pill navigation */
 .top { position: sticky; top: 0; z-index: 20; padding: 12px 16px 0; pointer-events: none; }
 .nav {

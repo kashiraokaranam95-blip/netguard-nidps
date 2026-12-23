@@ -56,35 +56,6 @@ The demo runs the real dashboard and replays attacks recorded in our lab with th
 (nmap, hping3, hydra, arpspoof, curl, dig) through the real detector, risk score, database and ACL
 generator, in a loop. The firewall runs in dry-run mode (commands printed, not applied).
 
-## DNS Shield
-
-The dashboard includes a dedicated **DNS Shield** tab for direct DNS-response integrity checks.
-It queries the system resolver, Google Public DNS (`8.8.8.8`) and Cloudflare DNS (`1.1.1.1`) with
-`dnspython`, compares A/AAAA/CNAME answers and TTLs, reports resolver errors and response times,
-and rates conflicting or unavailable resolver responses. It does not treat every legitimate CDN or
-geographic answer mismatch as spoofing. DNSSEC support is reported as a limitation unless a
-DNSSEC-validating resolver is actually used; this module does not claim validation it did not perform.
-
-DNS Shield also exposes a controlled simulation for normal answers, conflicting answers, mismatched
-transaction IDs, unexpected response sources and invalid DNSSEC states. Simulated events are labelled
-and stored separately from real network incidents. Suspicious responses are rejected inside the
-controlled NetGuard monitoring component and generate a `dns_spoof` alert; the application does not
-change Windows DNS settings or execute firewall/administrative commands automatically.
-
-```bash
-# Start NetGuard, open http://127.0.0.1:8000/#dns, then enter a domain
-.venv/bin/python -m netguard serve
-
-# API examples
-curl -X POST http://127.0.0.1:8000/api/dns/check \
-  -H 'X-NetGuard: 1' -H 'Content-Type: application/json' \
-  -d '{"domain":"github.com","resolver":"all","timeout":3}'
-
-curl -X POST http://127.0.0.1:8000/api/dns/simulate \
-  -H 'X-NetGuard: 1' -H 'Content-Type: application/json' \
-  -d '{"domain":"example.com","kind":"conflict"}'
-```
-
 ## Try it in the browser (nothing to install)
 
 **https://netguard-nidps.vercel.app** is the cloud attack lab: launch any of the attacks with a

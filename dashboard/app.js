@@ -98,9 +98,6 @@ function showTab(name, push = true) {
     refreshAcl();
     loadBlockHistory();
   }
-  if (name === "dns") {
-    loadDnsShield();
-  }
 }
 
 document.addEventListener("click", (e) => {
@@ -729,10 +726,6 @@ function connect() {
         addAlert(d, true);
         if (topo) topo.onAlert(d);
         break;
-      case "dns":
-        if (d && d.result) renderDnsResult(d.result);
-        loadDnsShield();
-        break;
       case "block": {
         const seq = ++blockFetchSeq;
         api("/api/blocks").then((list) => {
@@ -789,82 +782,6 @@ function connect() {
   };
 }
 
-function renderDnsResult(result) {
-  const box = $("dns-result");
-  box.replaceChildren();
-  const card = el("div", "dns-result-card");
-  card.appendChild(el("h3", "", `${result.status.toUpperCase()} · ${result.domain}`));
-  const risk = el("div", "dns-risk");
-  risk.appendChild(el("b", "", String(result.risk_score)));
-  risk.appendChild(el("span", "", "risk score / 100"));
-  card.appendChild(risk);
-  card.appendChild(el("p", "", `Prevention: ${result.prevention_action}`));
-  card.appendChild(el("p", "", `Recommended: ${result.recommended_action}`));
-  if (result.reasons && result.reasons.length) {
-    const ul = el("ul", "dns-reasons");
-    result.reasons.forEach((reason) => ul.appendChild(el("li", "", reason)));
-    card.appendChild(ul);
-  }
-  if (result.simulated) card.appendChild(el("p", "tag alert", "SIMULATED"));
-  box.appendChild(card);
-
-  const tbody = $("dns-resolvers");
-  tbody.replaceChildren();
-  (result.resolvers || []).forEach((r) => {
-    const tr = document.createElement("tr");
-    const values = [
-      r.name,
-      (r.addresses || []).join(", ") || "—",
-      (r.cnames || []).join(", ") || "—",
-      r.ttl == null ? "—" : String(r.ttl),
-      r.error ? `ERROR: ${r.error}` : r.rcode,
-      `${r.response_time_ms} ms`,
-      r.dnssec,
-    ];
-    values.forEach((value) => tr.appendChild(el("td", "", value)));
-    tbody.appendChild(tr);
-  });
-  $("dns-result-status").textContent = result.status;
-  $("dns-result-status").className = `tag ${result.status === "normal" ? "ok" : "alert"}`;
-}
-
-async function loadDnsShield() {
-  try {
-    const [summary, history] = await Promise.all([
-      api("/api/dns/summary"),
-      api("/api/dns/history?limit=100"),
-    ]);
-    $("dns-total").textContent = fmtNum(summary.totals.checks);
-    $("dns-normal").textContent = fmtNum(summary.totals.normal);
-    $("dns-suspicious").textContent = fmtNum(summary.totals.suspicious);
-    $("dns-blocked").textContent = fmtNum(summary.totals.blocked);
-    $("dns-enabled").checked = summary.enabled;
-    $("dns-trusted").value = summary.trusted_resolver;
-
-    const tbody = $("dns-history");
-    tbody.replaceChildren();
-    history.forEach((item) => {
-      const details = item.details || item;
-      const tr = document.createElement("tr");
-      const ts = item.ts || details.timestamp || 0;
-      const values = [
-        ts ? fmtTime(ts) : "—",
-        item.domain || details.domain,
-        item.detection_status || details.status,
-        item.risk_score || details.risk_score || 0,
-        item.resolver || (details.resolvers || []).map((r) => r.name).join(", "),
-        item.prevention_action || details.prevention_action,
-        item.simulated || details.simulated ? "SIMULATED" : "REAL",
-      ];
-      values.forEach((value) => tr.appendChild(el("td", "", value)));
-      tbody.appendChild(tr);
-    });
-    $("dns-history-empty").hidden = history.length > 0;
-  } catch (e) {
-    $("dns-error").textContent = e.message;
-  }
-}
-
 async function loadInitial() {
   try {
     const [alerts, blocks, scores, traffic, topology, cat] = await Promise.all([
@@ -892,7 +809,6 @@ async function loadInitial() {
     }
     refreshAcl();
     loadBlockHistory();
-    loadDnsShield();
     loadRules();
     search();
   } catch (e) {
@@ -917,72 +833,6 @@ $("reset-btn").onclick = async () => {
   try { await api("/api/reset", { method: "POST" }); }
   catch (e) { toast(`Reset failed: ${e.message}`, "err"); }
 };
-
-$("dns-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("dns-error").textContent = "";
-  $("dns-check").disabled = true;
-  try {
-    const result = await api("/api/dns/check", {
-      method: "POST",
-      body: JSON.stringify({
-        domain: $("dns-domain").value,
-        resolver: $("dns-resolver").value,
-        timeout: 3,
-      }),
-      headers: { "Content-Type": "application/json" },
-    });
-    renderDnsResult(result);
-    await loadDnsShield();
-  } catch (err) {
-    $("dns-error").textContent = err.message;
-  } finally {
-    $("dns-check").disabled = false;
-  }
-});
-
-$("dns-simulate").addEventListener("click", async () => {
-  $("dns-error").textContent = "";
-  try {
-    const result = await api("/api/dns/simulate", {
-      method: "POST",
-      body: JSON.stringify({ domain: $("dns-domain").value || "example.com", kind: "conflict" }),
-      headers: { "Content-Type": "application/json" },
-    });
-    renderDnsResult(result);
-    await loadDnsShield();
-  } catch (err) {
-    $("dns-error").textContent = err.message;
-  }
-});
-
-$("dns-enabled").addEventListener("change", saveDnsSettings);
-$("dns-trusted").addEventListener("change", saveDnsSettings);
-
-async function saveDnsSettings() {
-  try {
-    await api("/api/dns/settings", {
-      method: "POST",
-      body: JSON.stringify({
-        enabled: $("dns-enabled").checked,
-        trusted_resolver: $("dns-trusted").value,
-      }),
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (err) {
-    $("dns-error").textContent = err.message;
-  }
-}
-
-$("dns-clear").addEventListener("click", async () => {
-  if (!window.confirm("Clear DNS Shield incident history?")) return;
-  try {
-    await api("/api/dns/history/clear", { method: "POST" });
-    await loadDnsShield();
-  } catch (err) {
-    $("dns-error").textContent = err.message;
-  }
-});
 
 const initialHash = location.hash.replace(/^#/, "");
 if (initialHash && $("tab-" + initialHash)) showTab(initialHash, false);

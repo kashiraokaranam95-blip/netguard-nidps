@@ -221,38 +221,6 @@ class Database:
         with self.engine.connect() as c:
             return [dict(r._mapping) for r in c.execute(q)]
 
-    def insert_dns_event(self, result: dict[str, Any]) -> None:
-        resolver_names = ",".join(r["name"] for r in result["resolvers"]) or None
-        ttls = [r.get("ttl") for r in result["resolvers"] if r.get("ttl") is not None]
-        times = [r.get("response_time_ms") for r in result["resolvers"] if r.get("response_time_ms") is not None]
-        row = {
-            "id": result["id"],
-            "ts": result["timestamp"],
-            "domain": result["domain"],
-            "resolver": resolver_names,
-            "returned_records": result["received_records"],
-            "ttl": max(ttls) if ttls else None,
-            "response_time_ms": max(times) if times else None,
-            "risk_score": result["risk_score"],
-            "detection_status": result["status"],
-            "detection_reason": "; ".join(result["reasons"]),
-            "prevention_action": result["prevention_action"],
-            "simulated": bool(result["simulated"]),
-            "details": result,
-        }
-        with self.engine.begin() as c:
-            c.execute(insert(schema.dns_events), [row])
-
-    def query_dns_events(self, limit: int = 500) -> list[dict[str, Any]]:
-        t = schema.dns_events
-        q = select(t).order_by(t.c.ts.desc(), t.c.id.desc()).limit(min(max(limit, 1), 500))
-        with self.engine.connect() as c:
-            return [dict(r._mapping) for r in c.execute(q)]
-
-    def clear_dns_events(self) -> None:
-        with self.engine.begin() as c:
-            c.execute(delete(schema.dns_events))
-
 
 class DbWriter:
     """Single writer thread. Other threads call put_*(); nothing ever waits on the database."""

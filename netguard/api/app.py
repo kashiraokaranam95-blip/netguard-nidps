@@ -27,10 +27,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from ..db.repo import ip_matches
-from ..dns_shield import DNSShield
-from ..dns_shield import valid_domain as valid_dns_domain
 from ..launcher import build_catalog, live_launch
-from ..models import Alert, Severity, event, split_key
+from ..models import event, split_key
 
 if TYPE_CHECKING:
     from ..runtime import NetGuard
@@ -106,8 +104,6 @@ def _query_alerts(
 
 
 def create_app(ng: NetGuard) -> FastAPI:
-    dns_shield = DNSShield(ng.db)
-
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         ng.hub.attach(asyncio.get_running_loop())
@@ -309,114 +305,6 @@ def create_app(ng: NetGuard) -> FastAPI:
              "severity": r.severity.value, "cooldown_s": r.cfg.cooldown_s, "params": r.cfg.params}
             for r in ng.engine.rules
         ]
-
-    @app.post("/api/dns/check")
-    async def dns_check(request: Request):
-        try:
-            body = await request.json()
-        except Exception:
-            raise HTTPException(400, "Invalid JSON payload") from None
-        domain = str(body.get("domain") or "").strip()
-        resolver = str(body.get("resolver") or "all").strip().lower()
-        timeout = body.get("timeout", 3.0)
-        if isinstance(timeout, bool) or not isinstance(timeout, int | float):
-            raise HTTPException(400, "timeout must be a number")
-        timeout = min(max(float(timeout), 1.0), 10.0)
-        try:
-            result = dns_shield.resolve(domain, resolver, timeout)
-        except (ValueError, RuntimeError) as exc:
-            raise HTTPException(400, str(exc)) from exc
-        payload = result.to_dict()
-        ng.hub.publish(event("dns", {"kind": "check", "result": payload}))
-        if result.status in ("suspicious", "critical"):
-            severity = Severity.CRITICAL if result.risk_score >= 85 else Severity.HIGH
-            alert = Alert(
-                ts=result.ts,
-                rule_id="dns_spoof",
-                attack="DNS Spoofing",
-                layer="L7/DNS",
-                severity=severity,
-                src_ip=None,
-                dst_ip=None,
-                evidence=f"{result.domain}: {'; '.join(result.reasons)}",
-                block_key=None,
-                risk_score=result.risk_score,
-                action=result.prevention_action,
-            )
-            ng.recent_alerts.append(alert.to_dict())
-            ng.alert_count += 1
-            ng.hub.publish(event("alert", alert.to_dict()))
-            if ng.db is not None:
-                ng.db.insert_alerts([alert])
-        return payload
-
-    @app.post("/api/dns/simulate")
-    async def dns_simulate(request: Request):
-        try:
-            body = await request.json()
-        except Exception:
-            raise HTTPException(400, "Invalid JSON payload") from None
-        domain = str(body.get("domain") or "example.com").strip()
-        kind = str(body.get("kind") or "conflict").strip().lower()
-        if not valid_dns_domain(domain):
-            raise HTTPException(400, "Enter a valid domain name")
-        try:
-            result = dns_shield.simulate(domain, kind)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        payload = result.to_dict()
-        ng.hub.publish(event("dns", {"kind": "simulate", "result": payload}))
-        alert = Alert(
-            ts=result.ts,
-            rule_id="dns_spoof_sim",
-            attack="DNS Spoofing (Simulated)",
-            layer="L7/DNS",
-            severity=Severity.CRITICAL,
-            src_ip=None,
-            dst_ip=None,
-            evidence=f"SIMULATED: {result.domain}: {'; '.join(result.reasons)}",
-            block_key=None,
-            risk_score=result.risk_score,
-            action=result.prevention_action,
-        )
-        ng.recent_alerts.append(alert.to_dict())
-        ng.alert_count += 1
-        ng.hub.publish(event("alert", alert.to_dict()))
-        if ng.db is not None:
-            ng.db.insert_alerts([alert])
-        return payload
-
-    @app.get("/api/dns/summary")
-    def dns_summary():
-        return dns_shield.summary()
-
-    @app.get("/api/dns/history")
-    def dns_history(limit: int = Query(100, ge=1, le=500)):
-        if ng.db is not None:
-            return ng.db.query_dns_events(limit)
-        return [item.to_dict() for item in dns_shield.history[:limit]]
-
-    @app.post("/api/dns/history/clear")
-    def dns_history_clear():
-        dns_shield.history.clear()
-        if ng.db is not None:
-            ng.db.clear_dns_events()
-        ng.hub.publish(event("dns", {"kind": "cleared"}))
-        return {"ok": True}
-
-    @app.post("/api/dns/settings")
-    async def dns_settings(request: Request):
-        try:
-            body = await request.json()
-        except Exception:
-            raise HTTPException(400, "Invalid JSON payload") from None
-        if "enabled" in body:
-            dns_shield.enabled = bool(body["enabled"])
-        resolver = str(body.get("trusted_resolver") or dns_shield.trusted_resolver).lower()
-        if resolver not in ("google", "cloudflare", "system"):
-            raise HTTPException(400, "trusted_resolver must be google, cloudflare, or system")
-        dns_shield.trusted_resolver = resolver
-        return {"enabled": dns_shield.enabled, "trusted_resolver": dns_shield.trusted_resolver}
 
     @app.post("/api/reset")
     def reset():
