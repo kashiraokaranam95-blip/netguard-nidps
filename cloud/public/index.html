@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetGuard · attack lab</title>
+<meta name="description" content="Launch a network attack with a dummy address and watch NetGuard detect, score and block it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6fcf7">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#launch"><span class="logo" aria-hidden="true">N</span><b translate="no">NetGuard</b></a>
+    <div class="links" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="t-launch" aria-controls="tab-launch" data-tab="launch" aria-selected="true" tabindex="0">Launch</button>
+      <button type="button" role="tab" id="t-live" aria-controls="tab-live" data-tab="live" aria-selected="false" tabindex="-1">Live detection<span id="live-dot" hidden><span class="newdot" aria-hidden="true"></span><span class="sr-only">, new launch</span></span></button>
+      <button type="button" role="tab" id="t-analysis" aria-controls="tab-analysis" data-tab="analysis" aria-selected="false" tabindex="-1">Analysis</button>
+      <button type="button" role="tab" id="t-blocked" aria-controls="tab-blocked" data-tab="blocked" aria-selected="false" tabindex="-1">Blocked<span id="blocked-count" class="count" hidden></span></button>
+      <button type="button" role="tab" id="t-how" aria-controls="tab-how" data-tab="how" aria-selected="false" tabindex="-1">How it works</button>
+    </div>
+    <div class="right">
+      <span id="status" class="status" role="status" aria-live="polite">Connecting…</span>
+      <button id="reset" class="navbtn" type="button">Reset lab</button>
+    </div>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <!-- ============ Launch ============ -->
+  <section id="tab-launch" class="tab" role="tabpanel" aria-labelledby="t-launch">
+    <div class="head"><h1>Launch an <em>attack</em></h1>
+      <p>Pick an attack and a dummy source address. Nothing is recorded in advance and no packet leaves this page.</p></div>
+    <div class="launch">
+      <div id="attacks" class="attacks" role="group" aria-label="Attack type"><p class="empty" role="status">Loading…</p></div>
+      <form id="form" class="form" autocomplete="off">
+        <p id="what" class="what"></p>
+        <p id="rule" class="rule"></p>
+        <div id="fields" class="fields"></div>
+        <div class="actions">
+          <button id="go" class="primary" type="submit">Launch and watch</button>
+          <span id="err" class="err" role="alert"></span>
+        </div>
+        <details class="term">
+          <summary>Launch it from a terminal instead</summary>
+          <pre id="curl" tabindex="0"></pre>
+          <button id="copy" class="ghost" type="button">Copy command</button>
+          <p class="note">Keep the Live detection tab open: a launch made with curl plays there within 2 seconds.</p>
+        </details>
+      </form>
+    </div>
+    <div class="panel mt"><h2>Test from a terminal <small>paste a command; the launch plays on the Live detection tab within 2 seconds</small></h2>
+      <div id="cmds" class="cmds"><p class="empty" role="status">Loading…</p></div></div>
+    <div class="panel mt"><h2>Recent launches <small>click one to replay it</small></h2><div id="runs"><p class="empty" role="status">Loading…</p></div></div>
+  </section>
+
+  <!-- ============ Live detection ============ -->
+  <section id="tab-live" class="tab" role="tabpanel" aria-labelledby="t-live" hidden>
+    <div class="head"><h1>Live <em>detection</em></h1>
+      <p><span class="tag alert">Simulated generated packets — no live capture</span></p>
+      <p>Each launch plays here: generated packets are separated by protocol, checked by the rules, scored and lab-blocked. No network card is sniffed and no packet leaves this page.</p></div>
+    <div id="replay" class="replay">
+      <div class="replay-head">
+        <div><b id="rp-title" tabindex="-1">Waiting for a launch</b><span id="rp-sub" class="mono"></span></div>
+        <div class="rp-right"><span id="rp-state" class="tag">idle</span><button id="rp-skip" class="ghost" type="button" hidden>Skip to result</button><button id="rp-again" class="ghost" type="button" hidden>Replay</button></div>
+      </div>
+      <ol id="stages" class="stages">
+        <li data-s="capture"><b>Capture</b><span id="st-capture">0 packets</span></li>
+        <li data-s="separate"><b>Separate</b><span id="st-separate">by protocol</span></li>
+        <li data-s="analyse"><b>Analyse</b><span id="st-analyse">9 rules</span></li>
+        <li data-s="score"><b>Score</b><span id="st-score">risk 0</span></li>
+        <li data-s="respond"><b>Respond</b><span id="st-respond">no action</span></li>
+      </ol>
+      <div class="stream-wrap topo-wrap">
+        <div class="topo-bar">
+          <div class="topo-legend">
+            <span><i style="background:var(--tcp)"></i>TCP</span>
+            <span><i style="background:var(--udp)"></i>UDP / DNS</span>
+            <span><i style="background:var(--icmp)"></i>ICMP</span>
+            <span><i style="background:var(--arp)"></i>ARP</span>
+            <span><i style="background:var(--high)"></i>Attack alert</span>
+            <span><i style="background:var(--crit)"></i>Dropped at Router</span>
+          </div>
+          <div class="topo-bar-btns">
+            <span id="topo-mode-note" hidden class="tag alert"></span>
+            <button id="topo-pause" type="button" aria-pressed="false" class="ghost">Pause</button>
+            <button id="topo-expand" type="button" aria-expanded="false" class="ghost">Expand</button>
+          </div>
+        </div>
+        <div id="topo-stage" class="topo-stage">
+          <svg id="topo-svg" viewBox="0 0 1120 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Simulated Host-as-Router network topology"></svg>
+          <canvas id="topo-canvas" aria-hidden="true"></canvas>
+          <div id="rp-empty" class="rp-empty">Launch an attack to watch simulated generated packets travel across the Host Router.<br><button class="secondary" data-goto="launch" type="button">Go to Launch</button></div>
+        </div>
+        <p id="rp-live" class="sr-only" aria-live="polite"></p>
+        <div id="topo-inspector" hidden class="topo-inspector"></div>
+        <div class="topo-trace-wrap">
+          <div class="topo-trace-head">
+            <span>Generated packet path</span>
+            <span style="font-weight:400;text-transform:none;letter-spacing:0">Click any PC, Server, or Host Router to inspect</span>
+          </div>
+          <div id="topo-trace" class="topo-trace">
+            <div class="topo-trace-empty">Launch an attack or normal traffic to see packets move through the router.</div>
+          </div>
+        </div>
+      </div>
+      <div class="rp-grid">
+        <div class="rp-box wide"><h2>Packets over time <small id="rp-span"></small></h2><div id="rp-timeline"></div></div>
+        <div class="rp-box"><h2>Separated by protocol</h2><div id="rp-protos"></div></div>
+        <div class="rp-box"><h2>Rules checking</h2><div id="rp-rules" class="rp-rules"></div></div>
+        <div class="rp-box"><h2>Risk score</h2><div id="rp-risk"></div></div>
+      </div>
+      <div id="result" class="result" aria-live="polite" hidden></div>
+    </div>
+    <div id="tiles" class="tiles mt"><p class="empty" role="status">Loading…</p></div>
+    <div class="grid">
+      <div class="panel wide"><h2>Traffic <small>packets per second, last 5 minutes</small></h2><div id="traffic"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Risk scores now <small>alert at 35, block at 70</small></h2><div id="scores"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Blocked now</h2><div id="blocks-mini"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel wide"><h2>Latest alerts</h2><div id="alerts"><p class="empty" role="status">Loading…</p></div></div>
+    </div>
+  </section>
+
+  <!-- ============ Analysis ============ -->
+  <section id="tab-analysis" class="tab" role="tabpanel" aria-labelledby="t-analysis" hidden>
+    <div class="head"><h1>Analysis <em>of the data</em></h1>
+      <p>Computed from every launch, alert and block stored in the database.</p></div>
+    <div id="an-tiles" class="tiles"><p class="empty" role="status">Loading…</p></div>
+    <div class="grid">
+      <div class="panel wide"><h2>Where to work more <small>findings from the stored launches</small></h2><div id="an-advice"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel wide"><h2>Result per attack type <small>one bar per attack, split by what happened to each launch</small></h2><div id="an-attacks"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Time to detect and block <small>average seconds, target under 2 s</small></h2><div id="an-times"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Alerts by type and layer</h2><div id="an-types"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel wide"><h2>Ports under attack <small>packets sent to each target port</small></h2><div id="an-ports"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Targets</h2><div id="an-targets"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Alerts by severity</h2><div id="an-sev"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel wide"><h2>Alerts per minute <small>last hour</small></h2><div id="an-minutes"><p class="empty" role="status">Loading…</p></div></div>
+    </div>
+  </section>
+
+  <!-- ============ Blocked ============ -->
+  <section id="tab-blocked" class="tab" role="tabpanel" aria-labelledby="t-blocked" hidden>
+    <div class="head"><h1>Blocked <em>addresses</em></h1>
+      <p>Who is blocked now, every attacker NetGuard has seen, and the router configuration that enforces it.</p></div>
+    <div class="grid">
+      <div class="panel wide"><h2>Blocked now <small>each block ends by itself after 10 minutes</small></h2><div id="blocks"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel wide"><h2>Attacker profiles <small>every address that raised an alert</small></h2><div id="attackers"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Block history</h2><div id="history"><p class="empty" role="status">Loading…</p></div></div>
+      <div class="panel"><h2>Cisco ACL <small>ready to paste into router R2</small></h2><pre id="acl">Loading…</pre></div>
+    </div>
+  </section>
+
+  <!-- ============ How it works ============ -->
+  <section id="tab-how" class="tab" role="tabpanel" aria-labelledby="t-how" hidden>
+    <div class="head"><h1>How it <em>works</em></h1>
+      <p>Five steps, the same on the lab laptop and here. Only the first step differs: the laptop sniffs a network card, this page builds the packets.</p></div>
+    <ol class="pipeline">
+      <li><span class="n">1</span><h2>Capture</h2><p>Packets arrive. In the lab Scapy sniffs them from the network card; here a generator builds them.</p></li>
+      <li><span class="n">2</span><h2>Decode</h2><p>Each packet becomes a short summary: addresses, ports, TCP flags, payload.</p></li>
+      <li><span class="n">3</span><h2>Detect</h2><p>Nine rules count events in sliding time windows and compare them with a limit.</p></li>
+      <li><span class="n">4</span><h2>Score</h2><p>Each alert adds risk points: LOW 10, MEDIUM 25, HIGH 40, CRITICAL 70. The score falls 5 a minute.</p></li>
+      <li><span class="n">5</span><h2>Respond</h2><p>At 70 the attacker is blocked for 10 minutes: an iptables rule, plus a Cisco ACL line for the router.</p></li>
+    </ol>
+    <div class="panel mt"><h2>The rules and their limits <small>read from config.yaml</small></h2><div id="rules"><p class="empty" role="status">Loading…</p></div></div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<footer>CS2006 Computer Networks Lab · Group 7 · Runs on Vercel, stores data in Neon PostgreSQL. The detection rules,
+  risk score and responder are the same code as the NetGuard sensor; only packet capture is replaced by a generator.</footer>
+<script src="topology.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

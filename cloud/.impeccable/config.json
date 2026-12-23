@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-06T11:40:10.134Z",
+        "reason": "user asked to copy the fonts from their own Wayfind site, which uses Geist"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-06T11:40:10.152Z",
+        "reason": "user asked to copy the fonts from their own Wayfind site, which uses Geist Mono"
+      }
+    ]
+  }
+}

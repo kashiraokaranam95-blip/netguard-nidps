@@ -1,0 +1,18 @@
+! ===== ISP (Cisco 2911): the "Internet" side. Paste in CLI tab after "enable". =====
+enable
+configure terminal
+hostname ISP
+no ip domain-lookup
+interface GigabitEthernet0/0
+ description WAN to R2 (campus edge)
+ ip address 203.0.113.1 255.255.255.248
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description Internet LAN (attacker + public server)
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+ exit
+! The ISP has no route to 172.16.0.0/24: private addresses are only reachable through NAT on R2.
+end
+write memory

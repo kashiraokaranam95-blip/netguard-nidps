@@ -1,0 +1,55 @@
+# Runs on every push and pull request. No root, Docker or network capture needed:
+# rules are tested with hand-built packets and with saved .pcap files (synthetic + real-tool).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check netguard tests tools lab
+      - name: Lint shell scripts (lab, demo, live)
+        run: |
+          pip install shellcheck-py
+          shellcheck -S warning lab/*.sh lab/attacks/*.sh run_demo.sh run_live.sh
+      - name: Unit + pcap replay tests (SQLite)
+        run: pytest -q
+      - name: Normal traffic must raise zero alerts (false-alarm check, O6)
+        run: |
+          NETGUARD_DB_URL=sqlite:// python -m netguard replay -q tests/pcaps/normal.pcap | tee out.txt
+          grep -q " 0 alerts" out.txt
+
+  test-postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: netguard
+          POSTGRES_PASSWORD: netguard
+          POSTGRES_DB: netguard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U netguard" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Pipeline + API tests on PostgreSQL
+        env:
+          NETGUARD_TEST_PG_URL: postgresql+psycopg://netguard:netguard@127.0.0.1:5432/netguard
+        run: pytest -q tests/unit/test_pipeline.py

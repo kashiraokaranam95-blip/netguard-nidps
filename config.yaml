@@ -1,0 +1,118 @@
+# NetGuard configuration. Thresholds are the proposal's starting values (section 4.3);
+# tune them in Week 3 against tests/pcaps/normal_*.pcap and the live normal-traffic run.
+
+capture:
+  # Docker lab bridges (stable names set in lab/docker-compose.yml). Each packet is only
+  # analysed on the bridge whose subnet contains its source IP (its ingress side), so a
+  # routed packet seen on two bridges is never counted twice.
+  interfaces:
+    - name: ng-inet
+      subnet: 198.51.100.0/24
+    - name: ng-dmz
+      subnet: 172.16.0.64/28
+    - name: ng-office
+      subnet: 172.16.0.0/26
+  bpf: "ip or arp"
+  queue_size: 200000        # packets waiting for the detector; overflow is counted as "dropped"
+  payload_bytes: 1024       # bytes of payload kept per packet (web/FTP/DNS rules only need the start)
+
+database:
+  # Safe zero-setup default; no credential is committed here. To use the lab PostgreSQL,
+  # set NETGUARD_DB_URL in the local environment (see README) instead of editing a secret in.
+  url: sqlite:///netguard.db
+
+api:
+  host: 127.0.0.1           # never expose: the process runs as root and can unblock hosts
+  port: 8000
+
+response:
+  alert_threshold: 35       # score >= 35: suspicious (shown highlighted on dashboard)
+  block_threshold: 70       # score >= 70: dangerous, block automatically
+  decay_per_minute: 5       # score falls by itself so one accident never gets a user blocked
+  block_ttl_seconds: 600    # auto-unblock after 10 minutes
+  firewall:
+    mode: auto              # auto = iptables when root, otherwise dry-run (prints commands)
+    chain: NETGUARD
+    parent_chains: [DOCKER-USER]   # use [INPUT, FORWARD] when protecting a host without Docker
+  whitelist:                # never blocked, whatever the score
+    - 127.0.0.0/8
+    - 198.51.100.1          # lab gateways (the host itself)
+    - 172.16.0.1
+    - 172.16.0.65
+    - 172.16.0.81
+    - 172.16.0.66           # our own servers: a spoofed flood must not make us block them
+    - 172.16.0.67
+    - 172.16.0.68
+
+acl:
+  name: NETGUARD-BLOCK
+  router: R2
+  interface: GigabitEthernet0/1   # R2's outside interface, facing the ISP
+  internal_networks:              # hosts inside these never get an edge-ACL line
+    - 172.16.0.0/24
+
+# Every rule: enabled, severity, cooldown_s (minimum gap between two alerts for the same
+# attacker, so an ongoing attack re-alerts every second and quickly crosses the block line),
+# plus its own thresholds.
+rules:
+  portscan:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    window_s: 5
+    distinct_ports: 15      # > 15 different ports on one host within 5 s
+    critical_ports: 100     # > 100 ports: CRITICAL, blocked at once (a real nmap scan takes 0.2 s)
+  synflood:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    window_s: 1
+    syn_per_window: 100     # > 100 SYN/s from one source to one server ...
+    max_ack_ratio: 0.2      # ... while fewer than 20% of them complete the handshake
+    distributed_syn_per_window: 1000   # > 1000 SYN/s to one server from any sources
+  icmp_flood:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    window_s: 1
+    echo_per_window: 50     # > 50 echo requests/s from one source
+  ping_sweep:
+    enabled: true
+    severity: MEDIUM
+    cooldown_s: 1
+    window_s: 5
+    distinct_hosts: 10      # pings to > 10 different hosts within 5 s
+  arp_spoof:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    relearn_after_s: 300    # a learned (not static) binding may change after 5 min of silence
+    multi_ip_window_s: 60   # a MAC that owned another IP within 60 s and claims a new one = spoofing
+    static_bindings: {}     # optional fixed "ip: mac" pairs; sniffed interface gateways are added automatically
+  ftp_bruteforce:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    window_s: 30
+    failures: 5             # > 5 "530 Login incorrect" replies to one client within 30 s
+    ports: [21]
+  ssh_bruteforce:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    window_s: 60
+    connections: 8          # > 8 new SSH connections from one source within 60 s. hydra makes ~6
+                            # guesses per connection (OpenSSH MaxAuthTries), so count over 60 s
+    ports: [22]
+  web_attack:
+    enabled: true
+    severity: HIGH
+    cooldown_s: 1
+    ports: [80, 8080]
+  dns_tunnel:
+    enabled: true
+    severity: MEDIUM
+    cooldown_s: 1
+    max_name_length: 60     # query names longer than 60 characters
+    entropy_min_label: 20   # labels at least this long are checked for randomness
+    entropy_threshold: 3.8  # bits per character; normal words are around 2.5-3.3

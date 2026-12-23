@@ -1,0 +1,42 @@
+! ===== SWCore (Cisco 2960-24TT): three VLANs, trunk to R1, port security on office ports. =====
+enable
+configure terminal
+hostname SWCore
+no ip domain-lookup
+vlan 10
+ name OFFICE
+vlan 20
+ name DMZ
+vlan 30
+ name MONITORING
+ exit
+interface range FastEthernet0/1 - 10
+ description Office PCs
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ ! one MAC per office port: a second device (or a MAC-flooding tool) is dropped and logged
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ exit
+interface range FastEthernet0/11 - 15
+ description DMZ servers (web .66, FTP .67, DNS .68)
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ exit
+interface range FastEthernet0/16 - 20
+ description Monitoring (NetGuard station .82)
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast
+ exit
+interface GigabitEthernet0/1
+ description 802.1Q trunk to R1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30
+ exit
+end
+write memory

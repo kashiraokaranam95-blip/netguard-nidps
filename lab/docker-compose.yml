@@ -1,0 +1,108 @@
+# NetGuard live virtual lab (Environment B). Same IP plan as the Packet Tracer network.
+#
+#   docker compose up -d --build      # build + start everything (first build ~5 min)
+#   sudo ./setup_host.sh              # once per boot: let the host route between the lab networks
+#   sudo ../.venv/bin/python -m netguard run
+#
+# The host laptop is the router between the three lab networks (gateway .1/.65/.1), so every
+# attack crosses the host's FORWARD chain, where NetGuard's iptables blocks act.
+name: netguard-lab
+
+x-routed: &routed
+  driver: bridge
+  driver_opts: &routed_opts
+    com.docker.network.bridge.gateway_mode_ipv4: routed   # no NAT: keep the attacker's real IP
+    com.docker.network.bridge.enable_ip_masquerade: "false"
+
+networks:
+  inet:        # "the Internet", where the attacker lives
+    <<: *routed
+    driver_opts:
+      <<: *routed_opts
+      com.docker.network.bridge.name: ng-inet
+    ipam:
+      config: [{ subnet: 198.51.100.0/24, gateway: 198.51.100.1 }]
+  dmz:         # server zone, VLAN 20
+    <<: *routed
+    driver_opts:
+      <<: *routed_opts
+      com.docker.network.bridge.name: ng-dmz
+    ipam:
+      config: [{ subnet: 172.16.0.64/28, gateway: 172.16.0.65 }]
+  office:      # office LAN, VLAN 10
+    <<: *routed
+    driver_opts:
+      <<: *routed_opts
+      com.docker.network.bridge.name: ng-office
+    ipam:
+      config: [{ subnet: 172.16.0.0/26, gateway: 172.16.0.1 }]
+  mgmt:        # database only; NetGuard does not sniff this network
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: ng-mgmt
+
+services:
+  attacker:
+    build: ./images/attacker
+    container_name: ng-attacker
+    hostname: attacker
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks: { inet: { ipv4_address: 198.51.100.50 } }
+    dns: [172.16.0.68]
+    volumes: ["./attacks:/attacks:ro", "./wordlists:/wordlists:ro"]
+    command: ["sleep", "infinity"]
+
+  insider:     # a compromised office PC, used for the ARP-spoofing test (must share the victim's LAN)
+    build: ./images/attacker
+    container_name: ng-insider
+    hostname: insider
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks: { office: { ipv4_address: 172.16.0.20 } }
+    volumes: ["./attacks:/attacks:ro", "./wordlists:/wordlists:ro"]
+    command: ["sleep", "infinity"]
+
+  web:
+    build: ./images/web
+    container_name: ng-web
+    hostname: web
+    networks: { dmz: { ipv4_address: 172.16.0.66 } }
+
+  ftp:
+    build: ./images/ftp
+    container_name: ng-ftp
+    hostname: ftp
+    networks: { dmz: { ipv4_address: 172.16.0.67 } }
+
+  dns:
+    build: ./images/dns
+    container_name: ng-dns
+    hostname: dns
+    cap_add: [NET_ADMIN]
+    networks: { dmz: { ipv4_address: 172.16.0.68 } }
+
+  client:
+    build: ./images/client
+    container_name: ng-client
+    hostname: client
+    networks: { office: { ipv4_address: 172.16.0.10 } }
+    dns: [172.16.0.68]
+    volumes: ["./attacks/normal_traffic.sh:/normal_traffic.sh:ro"]
+    command: ["sleep", "infinity"]
+
+  db:
+    image: postgres:16-alpine
+    container_name: ng-db
+    environment:
+      POSTGRES_USER: netguard
+      POSTGRES_PASSWORD: netguard
+      POSTGRES_DB: netguard
+    ports: ["127.0.0.1:${NG_DB_PORT:-5432}:5432"]
+    networks: [mgmt]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "netguard"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

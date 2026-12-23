@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetGuard · Live NIDPS &amp; Topology</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23009a4d' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <!-- Vendored offline Chart.js -->
+  <script src="vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="#launch" data-tab="launch"><span class="logo" aria-hidden="true">N</span><b>NetGuard</b></a>
+    <div class="links" role="tablist" aria-label="Dashboard sections">
+      <button type="button" role="tab" id="t-launch" aria-controls="tab-launch" data-tab="launch" aria-selected="true" tabindex="0">Launch</button>
+      <button type="button" role="tab" id="t-live" aria-controls="tab-live" data-tab="live" aria-selected="false" tabindex="-1">Live topology<span id="live-dot" hidden><span class="newdot" aria-hidden="true"></span></span></button>
+      <button type="button" role="tab" id="t-analysis" aria-controls="tab-analysis" data-tab="analysis" aria-selected="false" tabindex="-1">Analysis</button>
+      <button type="button" role="tab" id="t-blocked" aria-controls="tab-blocked" data-tab="blocked" aria-selected="false" tabindex="-1">Blocked<span id="blocked-count" class="count" hidden>0</span></button>
+      <button type="button" role="tab" id="t-how" aria-controls="tab-how" data-tab="how" aria-selected="false" tabindex="-1">How it works</button>
+    </div>
+    <div class="right">
+      <span id="conn" class="status" role="status">connecting…</span>
+      <button id="reset-btn" class="navbtn" type="button">Reset</button>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+  <!-- ============ Launch ============ -->
+  <section id="tab-launch" class="tab" role="tabpanel" aria-labelledby="t-launch">
+    <div class="head">
+      <div>
+        <h1>Launch an <em>attack</em></h1>
+        <p>The launcher generates packet summaries in memory and streams them through NetGuard; it does not capture from Docker hosts or a network card. Docker-lab and network-card capture are separate live modes.</p>
+      </div>
+      <button type="button" class="secondary" data-tab="live">Open live topology →</button>
+    </div>
+
+    <div class="launch">
+      <div id="attacks" class="attacks" role="group" aria-label="Attack type"></div>
+      <form id="launch-form" class="form" autocomplete="off">
+        <p id="what" class="what"></p>
+        <p id="rule" class="rule"></p>
+        <div id="fields" class="fields"></div>
+        <div class="actions">
+          <button id="go" class="primary" type="submit">Launch and watch</button>
+          <span id="launch-err" class="err" role="alert"></span>
+        </div>
+        <details class="term">
+          <summary>Or launch from your Docker lab terminal</summary>
+          <pre id="lab-cmd"></pre>
+          <button id="copy-lab-cmd" class="ghost" type="button">Copy command</button>
+          <p class="note">When NetGuard runs in live lab mode (<code>sudo .venv/bin/python -m netguard run</code>), real Docker container packets stream into the Live topology automatically.</p>
+        </details>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ Live topology & detection ============ -->
+  <section id="tab-live" class="tab" role="tabpanel" aria-labelledby="t-live" hidden>
+    <div class="head">
+      <div>
+        <h1>Live <em>topology</em></h1>
+        <p>Packets travel from source PCs across your machine acting as the Host Router &amp; NetGuard firewall toward DMZ servers. Blocked attackers are stopped right at the router shield.</p>
+      </div>
+      <button type="button" class="primary" data-tab="launch">+ Launch attack / traffic</button>
+    </div>
+
+    <!-- Clean Host-as-Router Live Topology Card -->
+    <section id="topology-card" class="topo-card">
+      <div class="topo-head">
+        <div class="topo-title">
+          <b id="live-title">Listening for live packets</b>
+          <span id="live-sub" class="mono" style="color:var(--mu)">Host Router · NetGuard IDPS</span>
+          <span id="live-state" class="tag">idle</span>
+          <span id="topo-mode-note" hidden class="tag alert"></span>
+        </div>
+        <div class="topo-controls">
+          <button id="topo-pause" type="button" aria-pressed="false" class="ghost">Pause</button>
+          <button id="topo-expand" type="button" aria-expanded="false" class="ghost">Expand</button>
+        </div>
+      </div>
+
+      <ol id="stages" class="stages">
+        <li data-s="capture"><b>1. Capture</b><span id="st-capture">0 packets</span></li>
+        <li data-s="separate"><b>2. Route</b><span id="st-separate">Host Router</span></li>
+        <li data-s="analyse"><b>3. Analyse</b><span id="st-analyse">9 rules active</span></li>
+        <li data-s="score"><b>4. Score</b><span id="st-score">risk 0 / 100</span></li>
+        <li data-s="respond"><b>5. Respond</b><span id="st-respond">0 blocked</span></li>
+      </ol>
+
+      <div id="topo-stage" class="topo-stage">
+        <svg id="topo-svg" viewBox="0 0 1120 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live Host-as-Router network topology"></svg>
+        <canvas id="topo-canvas" aria-hidden="true"></canvas>
+        <div id="topo-empty-hint" class="topo-empty-hint">
+          <span>Waiting for live packets — nothing recorded in advance.</span>
+          <button type="button" class="ghost" data-tab="launch" style="height:26px;padding:0 10px;font-size:12px;">Launch traffic</button>
+        </div>
+      </div>
+
+      <div class="topo-legend">
+        <span><i style="background:var(--tcp)"></i>TCP</span>
+        <span><i style="background:var(--udp)"></i>UDP / DNS</span>
+        <span><i style="background:var(--icmp)"></i>ICMP</span>
+        <span><i style="background:var(--arp)"></i>ARP</span>
+        <span><i style="background:var(--high)"></i>Attack alert</span>
+        <span><i style="background:var(--crit)"></i>Dropped at Host Router</span>
+        <span style="margin-left:auto;color:var(--subtle)">Click any PC, Server, or Host Router to inspect</span>
+      </div>
+
+      <div id="topo-inspector" hidden class="topo-inspector"></div>
+
+      <div class="topo-trace-wrap">
+        <div class="topo-trace-head">
+          <span>Live packet path</span>
+          <span id="fw-pill" class="mono">firewall –</span>
+        </div>
+        <div id="topo-trace" class="topo-trace">
+          <div class="topo-trace-empty">No live packets yet — launch an attack or run traffic in the Docker lab.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live KPI Tiles -->
+    <div class="tiles mt">
+      <div class="tile"><b id="k-pps">0</b><span>Packets / second</span><small id="k-mode">mode –</small></div>
+      <div class="tile"><b id="k-packets">0</b><span>Live packets analysed</span><small id="k-drops">capture drops 0</small></div>
+      <div class="tile"><b id="k-alerts">0</b><span>Alerts raised</span><small id="k-latency">latency –</small></div>
+      <div class="tile"><b id="k-blocked" style="color:var(--crit)">0</b><span>Blocked hosts</span><small id="k-risk-who">highest risk 0</small></div>
+    </div>
+
+    <!-- Risk + Blocked + Live Alerts -->
+    <div class="grid mt">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Risk scores now <small>≥35 suspicious · ≥70 blocked</small></h2>
+        </div>
+        <ul id="scores" class="score-list"></ul>
+        <p id="scores-empty" class="empty">No suspicious hosts right now.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Blocked now</h2>
+          <button type="button" class="ghost" data-tab="blocked">Cisco ACL →</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Host</th><th>Reason</th><th>Left</th><th></th></tr></thead>
+            <tbody id="blocks-mini"></tbody>
+          </table>
+        </div>
+        <p id="blocks-mini-empty" class="empty">Nobody is blocked.</p>
+      </div>
+
+      <div class="panel wide">
+        <div class="panel-head">
+          <h2>Live alerts <small id="feed-count">0 alerts</small></h2>
+          <button id="clear-feed" type="button" class="ghost">Clear view</button>
+        </div>
+        <div class="feed-controls">
+          <input id="feed-query" type="search" aria-label="Search live alerts" placeholder="Filter by attack, IP, or evidence…">
+          <select id="feed-severity" aria-label="Filter severity">
+            <option value="">Any severity</option>
+            <option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option>
+          </select>
+        </div>
+        <ol id="feed" class="feed"></ol>
+        <p id="feed-empty" class="empty">Waiting for live alerts…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Analysis ============ -->
+  <section id="tab-analysis" class="tab" role="tabpanel" aria-labelledby="t-analysis" hidden>
+    <div class="head">
+      <div>
+        <h1>Traffic &amp; <em>analysis</em></h1>
+        <p>Live protocol breakdown over the last 60 seconds and searchable alert history stored in the database.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Traffic by protocol <small>packets per second, last 60 s</small></h2>
+      </div>
+      <div class="chart-box"><canvas id="traffic"></canvas></div>
+    </div>
+
+    <div class="panel mt">
+      <div class="panel-head">
+        <h2>Alert history</h2>
+        <span id="hist-count" class="note" style="margin:0"></span>
+      </div>
+      <form id="search" class="search-form">
+        <input name="attack" aria-label="Attack type" placeholder="Attack (e.g. scan)">
+        <input name="ip" aria-label="IP or subnet" placeholder="IP or 198.51.100.0/24">
+        <select name="severity" aria-label="History severity">
+          <option value="">Any severity</option>
+          <option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option>
+        </select>
+        <select name="minutes" aria-label="History range">
+          <option value="15">Last 15 min</option>
+          <option value="60">Last hour</option>
+          <option value="1440">Last 24 h</option>
+          <option value="">All time</option>
+        </select>
+        <button type="submit" class="ghost" style="background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:600">Search</button>
+      </form>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Attack</th><th>Severity</th><th>Source</th><th>Target</th><th>Risk</th><th>Action</th></tr>
+          </thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Blocked ============ -->
+  <section id="tab-blocked" class="tab" role="tabpanel" aria-labelledby="t-blocked" hidden>
+    <div class="head">
+      <div>
+        <h1>Blocked <em>addresses</em></h1>
+        <p>Hosts stopped at your machine's firewall right now, plus the generated Cisco IOS ACL ready to paste into Router R2 in Packet Tracer.</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Active blocks <small>auto-expire after 10 min</small></h2>
+          <span id="blocked-suppressed" class="tag" title="Follow-up alerts suppressed while attackers remained blocked">0 suppressed hits</span>
+        </div>
+        <form id="manual-block-form" class="search-form" autocomplete="off">
+          <input id="manual-block-key" name="key" aria-label="IP or MAC to block" placeholder="IP or mac:aa:bb:cc:dd:ee:ff" required>
+          <input id="manual-block-reason" name="reason" aria-label="Block reason" placeholder="Reason (optional)">
+          <select id="manual-block-ttl" name="ttl" aria-label="Block duration">
+            <option value="600">10 min</option>
+            <option value="1800">30 min</option>
+            <option value="3600">1 hour</option>
+          </select>
+          <button type="submit" class="ghost" style="background:var(--crit);color:#fff;border-color:transparent;font-weight:600">Block</button>
+        </form>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Host</th><th>Reason</th><th>Unblocks in</th><th>Actions</th></tr></thead>
+            <tbody id="blocks"></tbody>
+          </table>
+        </div>
+        <p id="blocks-empty" class="empty">Nobody is blocked.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Cisco ACL for R2 <small>paste into Packet Tracer CLI</small></h2>
+          <div style="display:flex;gap:8px">
+            <button id="copy-acl" type="button" class="ghost">Copy ACL</button>
+            <button id="download-acl" type="button" class="ghost">Download .txt</button>
+          </div>
+        </div>
+        <pre id="acl"></pre>
+      </div>
+    </div>
+
+    <div class="panel mt">
+      <div class="panel-head">
+        <h2>Block history <small id="block-history-count">from database</small></h2>
+        <button id="refresh-block-history" type="button" class="ghost">Refresh</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Blocked at</th><th>Host</th><th>Reason</th><th>Status</th></tr></thead>
+          <tbody id="block-history"></tbody>
+        </table>
+      </div>
+      <p id="block-history-empty" class="empty">No historical blocks recorded yet.</p>
+    </div>
+  </section>
+
+  <!-- ============ How it works ============ -->
+  <section id="tab-how" class="tab" role="tabpanel" aria-labelledby="t-how" hidden>
+    <div class="head">
+      <div>
+        <h1>How NetGuard <em>works</em></h1>
+        <p>Your laptop routes traffic between the Docker lab networks (Internet, Office VLAN 10, Server DMZ VLAN 20) while inspecting every packet across five stages.</p>
+      </div>
+    </div>
+
+    <ol class="pipeline">
+      <li><span class="n">1</span><h2>Capture</h2><p>In live modes packets are captured across <code>ng-inet</code>, <code>ng-office</code>, and <code>ng-dmz</code> or a network card; the Attack Launcher instead generates packet summaries in memory.</p></li>
+      <li><span class="n">2</span><h2>Decode</h2><p>Each packet is decoded into L2/L3/L4/L7 metadata: MACs, IPs, ports, TCP flags, DNS query, and HTTP payload.</p></li>
+      <li><span class="n">3</span><h2>Detect</h2><p>Nine sliding-window and signature rules inspect every ingress packet for scans, floods, brute force, ARP spoofing, SQLi/XSS, and DNS tunnelling.</p></li>
+      <li><span class="n">4</span><h2>Score</h2><p>Each alert adds risk points (LOW 10, MEDIUM 25, HIGH 40, CRITICAL 70). Scores decay 5 pts/min automatically.</p></li>
+      <li><span class="n">5</span><h2>Respond</h2><p>At risk ≥ 70, the attacker is blocked at the Host Router (<code>iptables</code>) and added to the Cisco R2 ACL.</p></li>
+    </ol>
+
+    <div class="panel mt">
+      <div class="panel-head"><h2>Active detection rules <small>loaded from config.yaml</small></h2></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Rule</th><th>Layer</th><th>Severity</th><th>Cooldown</th><th>Parameters</th></tr></thead>
+          <tbody id="rules-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>NetGuard · CS2006 Computer Networks Lab · Group 7 · FAST-NUCES Peshawar</span>
+  <span><a href="/docs">API docs</a> · <span id="uptime">up –</span> · <span id="db">db –</span></span>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="topology.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

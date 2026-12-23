@@ -1,0 +1,6 @@
+.vercel
+__pycache__/
+.env*
+# copied in from the repo root by deploy.sh, so the function has the real NetGuard code
+/netguard/
+/config.yaml

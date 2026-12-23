@@ -1,0 +1,33 @@
+{
+  "portscan.pcap": [
+    "portscan"
+  ],
+  "xmas_scan.pcap": [
+    "portscan"
+  ],
+  "synflood.pcap": [
+    "synflood"
+  ],
+  "icmp_flood.pcap": [
+    "icmp_flood"
+  ],
+  "ping_sweep.pcap": [
+    "ping_sweep"
+  ],
+  "arp_spoof.pcap": [
+    "arp_spoof"
+  ],
+  "ftp_bruteforce.pcap": [
+    "ftp_bruteforce"
+  ],
+  "ssh_bruteforce.pcap": [
+    "ssh_bruteforce"
+  ],
+  "web_attack.pcap": [
+    "web_attack"
+  ],
+  "dns_tunnel.pcap": [
+    "dns_tunnel"
+  ],
+  "normal.pcap": []
+}

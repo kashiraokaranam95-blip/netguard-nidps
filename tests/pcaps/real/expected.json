@@ -1,0 +1,11 @@
+{
+  "real_portscan.pcap": ["portscan"],
+  "real_xmas.pcap": ["portscan"],
+  "real_synflood.pcap": ["synflood"],
+  "real_icmpflood.pcap": ["icmp_flood"],
+  "real_ftp_brute.pcap": ["ftp_bruteforce"],
+  "real_ssh_brute.pcap": ["ssh_bruteforce"],
+  "real_webattack.pcap": ["web_attack"],
+  "real_dnstunnel.pcap": ["dns_tunnel"],
+  "real_arpspoof.pcap": ["arp_spoof"]
+}

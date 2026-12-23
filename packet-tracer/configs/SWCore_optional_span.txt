@@ -1,0 +1,8 @@
+! ===== OPTIONAL: SPAN mirror port. Copies all DMZ traffic to the NetGuard station's port, which
+! is how a real IDS sensor is connected. Packet Tracer support varies by version; skip if rejected.
+enable
+configure terminal
+monitor session 1 source vlan 20
+monitor session 1 destination interface FastEthernet0/16
+end
+show monitor session 1

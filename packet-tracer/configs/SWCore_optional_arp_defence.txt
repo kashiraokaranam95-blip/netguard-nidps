@@ -1,0 +1,15 @@
+! ===== OPTIONAL: switch-level defence against ARP spoofing (try it; if your Packet Tracer
+! version rejects a command, skip this file and say so in the report).
+! DHCP snooping learns which IP/MAC lives on which port; Dynamic ARP Inspection (DAI) then
+! drops ARP replies that do not match, which is what NetGuard's ARP rule detects in the lab.
+enable
+configure terminal
+ip dhcp snooping
+ip dhcp snooping vlan 10
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+ ip arp inspection trust
+ exit
+ip arp inspection vlan 10
+end
+show ip arp inspection vlan 10

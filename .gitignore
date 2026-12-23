@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+results/*.csv
+results/*.png
+!results/.gitkeep
+captures/
+netguard_demo.db*
+.DS_Store

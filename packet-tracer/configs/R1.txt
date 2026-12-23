@@ -1,0 +1,50 @@
+! ===== R1 (Cisco 2911): CORE router. Router-on-a-stick for VLANs 10/20/30, DHCP, OSPF. =====
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+interface GigabitEthernet0/0
+ description Link to R2 edge (OSPF area 0)
+ ip address 172.16.0.89 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description 802.1Q trunk to SWCore
+ no ip address
+ no shutdown
+ exit
+interface GigabitEthernet0/1.10
+ description VLAN 10 Office LAN 172.16.0.0/26
+ encapsulation dot1Q 10
+ ip address 172.16.0.1 255.255.255.192
+ exit
+interface GigabitEthernet0/1.20
+ description VLAN 20 Server zone DMZ 172.16.0.64/28
+ encapsulation dot1Q 20
+ ip address 172.16.0.65 255.255.255.240
+ exit
+interface GigabitEthernet0/1.30
+ description VLAN 30 Monitoring 172.16.0.80/29
+ encapsulation dot1Q 30
+ ip address 172.16.0.81 255.255.255.248
+ exit
+! DHCP for the office PCs (.1-.9 reserved for gateway and static devices)
+ip dhcp excluded-address 172.16.0.1 172.16.0.9
+ip dhcp pool OFFICE
+ network 172.16.0.0 255.255.255.192
+ default-router 172.16.0.1
+ dns-server 172.16.0.68
+ exit
+router ospf 1
+ router-id 1.1.1.1
+ network 172.16.0.0 0.0.0.63 area 0
+ network 172.16.0.64 0.0.0.15 area 0
+ network 172.16.0.80 0.0.0.7 area 0
+ network 172.16.0.88 0.0.0.3 area 0
+ ! no OSPF hellos towards the PCs and servers
+ passive-interface GigabitEthernet0/1.10
+ passive-interface GigabitEthernet0/1.20
+ passive-interface GigabitEthernet0/1.30
+ exit
+end
+write memory
